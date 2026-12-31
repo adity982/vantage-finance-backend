@@ -8,9 +8,9 @@ import { Role } from "@prisma/client";
 export const createUserSchema = z.object({
   email: z
     .string({ required_error: "Email is required" })
-    .email("Invalid email format")
     .trim()
-    .toLowerCase(),
+    .toLowerCase()
+    .email("Invalid email format"),
   password: z
     .string({ required_error: "Password is required" })
     .min(6, "Password must be at least 6 characters")

@@ -79,8 +79,9 @@ export async function getTrends(): Promise<TrendDataPoint[]> {
   >();
 
   for (const record of records) {
+    // Bucket by UTC month so the result doesn't depend on the server's time zone.
     const date = new Date(record.date);
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    const monthKey = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 
     const current = monthlyMap.get(monthKey) ?? { income: 0, expense: 0 };
     const amount = Number(record.amount);
