@@ -1,5 +1,7 @@
 # 🏦 Vantage Finance Backend
 
+[![CI](https://github.com/adity982/vantage-finance-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/adity982/vantage-finance-backend/actions/workflows/ci.yml)
+
 A robust, role-based Finance Data Processing API built with **Node.js**, **TypeScript**, **Express.js**, **Prisma ORM**, and **PostgreSQL**. Features JWT authentication, Argon2 password hashing, Zod request validation, and a strict RBAC middleware layer.
 
 ---
@@ -12,6 +14,7 @@ A robust, role-based Finance Data Processing API built with **Node.js**, **TypeS
 - [Environment Variables](#environment-variables)
 - [Role-Based Access Control (RBAC)](#role-based-access-control-rbac)
 - [API Endpoints](#api-endpoints)
+- [Running the Tests](#running-the-tests)
 - [API Testing (Postman)](#-api-testing-postman)
 - [Project Structure](#project-structure)
 - [Error Response Format](#error-response-format)
@@ -139,7 +142,7 @@ npm start
 | Variable        | Description                  | Default                           |
 | --------------- | ---------------------------- | --------------------------------- |
 | `DATABASE_URL`  | PostgreSQL connection string | `postgresql://postgres:postgres@localhost:5432/vantage_finance` |
-| `JWT_SECRET`    | Secret key for JWT signing   | *(must be set)*                   |
+| `JWT_SECRET`    | Secret key for JWT signing   | *(required in production; the server refuses to start without it)* |
 | `JWT_EXPIRES_IN`| Token expiration time        | `24h`                             |
 | `PORT`          | Server port                  | `3000`                            |
 
@@ -163,9 +166,10 @@ The system uses two chained Express middlewares to secure endpoints:
 
 1. **`authenticate` middleware** (`src/middlewares/auth.middleware.ts`)
    - Extracts the JWT from the `Authorization: Bearer <token>` header.
-   - Verifies the token signature and expiration using the `JWT_SECRET`.
-   - Decodes the payload (`userId`, `email`, `role`) and attaches it to `req.user`.
-   - Returns **401 Unauthorized** if the token is missing, malformed, or expired.
+   - Verifies the token signature (HS256 only) and expiration using the `JWT_SECRET`.
+   - Loads the user from the database, so a deactivated account or a changed role takes effect immediately instead of when the token expires.
+   - Attaches the **current** `userId`, `email` and `role` to `req.user`.
+   - Returns **401 Unauthorized** if the token is missing, malformed, expired, or belongs to an inactive or deleted account.
 
 2. **`checkRole(allowedRoles[])` middleware** (`src/middlewares/role.middleware.ts`)
    - A **factory function** that accepts an array of allowed roles (e.g., `[Role.ANALYST, Role.ADMIN]`).
@@ -241,13 +245,32 @@ If any middleware fails, the request is immediately rejected with the appropriat
 
 ---
 
+## Running the Tests
+
+```bash
+npm test          # 29 Vitest + Supertest tests, no database needed
+npm run typecheck # strict TypeScript
+```
+
+The tests mock Prisma and drive the real Express app over HTTP. They cover
+authentication (forged, unsigned and stale tokens, deactivated or downgraded
+accounts), every role boundary, request validation (bad dates, reversed date
+ranges, amounts that don't fit `DECIMAL(12,2)`), JSON parse errors, Prisma race
+conditions, and time-zone-independent monthly trends.
+
+CI runs the same suite on every push and pull request, then applies the Prisma
+migrations to a real PostgreSQL 16 service, seeds it, starts the built server
+and smoke-tests login, record creation and the dashboard.
+
+---
+
 ## 🧪 API Testing (Postman)
 
 To make testing easier, I have included a full Postman collection with all configured routes and sample payloads.
 
 1. Open Postman.
 2. Click **Import** in the top left corner.
-3. Select the `vantage_finance_postman_collection.json` file located in the `docs/` folder of this repository.
+3. Select the `postman_collection.json` file located in the `docs/` folder of this repository.
 4. All endpoints are pre-configured. Remember to run the **Login** endpoint first to get your JWT token, then use it in the `Authorization` header for all other requests.
 
 ---

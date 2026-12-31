@@ -5,6 +5,7 @@ dotenv.config();
 
 import app from "./app";
 import { prisma } from "./utils/prisma";
+import { getJwtSecret } from "./utils/jwt";
 
 const PORT = process.env.PORT || 3000;
 
@@ -14,6 +15,9 @@ const PORT = process.env.PORT || 3000;
  */
 async function bootstrap(): Promise<void> {
   try {
+    // Fail fast instead of serving requests that can't be authenticated safely
+    getJwtSecret();
+
     // Verify database connectivity
     await prisma.$connect();
     console.log("✅ Connected to PostgreSQL database");

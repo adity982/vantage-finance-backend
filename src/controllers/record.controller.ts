@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import * as recordService from "../services/record.service";
 import { AuthenticatedRequest, RecordFilters } from "../types";
-import { CreateRecordInput, UpdateRecordInput } from "../schemas/record.schema";
+import { CreateRecordInput, UpdateRecordInput, recordQuerySchema } from "../schemas/record.schema";
+import { ApiError } from "../utils/apiError";
 
 /**
  * Handles GET /api/records.
@@ -14,22 +15,15 @@ export async function getRecords(
   next: NextFunction
 ): Promise<void> {
   try {
-    const { startDate, endDate, category, type } = req.query;
-
-    const filters: RecordFilters = {};
-
-    if (startDate && typeof startDate === "string") {
-      filters.startDate = new Date(startDate);
+    const parsed = recordQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      throw ApiError.badRequest(
+        `Invalid query: ${parsed.error.errors
+          .map((issue) => (issue.path.length ? `${issue.path.join(".")}: ${issue.message}` : issue.message))
+          .join("; ")}`
+      );
     }
-    if (endDate && typeof endDate === "string") {
-      filters.endDate = new Date(endDate);
-    }
-    if (category && typeof category === "string") {
-      filters.category = category;
-    }
-    if (type && typeof type === "string" && (type === "INCOME" || type === "EXPENSE")) {
-      filters.type = type;
-    }
+    const filters: RecordFilters = parsed.data;
 
     const records = await recordService.getRecords(filters);
 

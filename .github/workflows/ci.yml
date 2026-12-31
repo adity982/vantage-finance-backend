@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    # Applies the real migrations to Postgres and drives the built server over HTTP.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vantage_finance
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/vantage_finance
+      JWT_SECRET: ci-only-secret
+      PORT: 3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma migrate deploy
+      - run: npx prisma db seed
+      - run: npm run build
+      - name: Smoke test the running API
+        # Only the server runs as production; installing with NODE_ENV=production
+        # would skip the dev dependencies (ts-node, typescript) that seeding and
+        # the build need.
+        env:
+          NODE_ENV: production
+        run: |
+          node dist/server.js &
+          for i in $(seq 1 30); do curl -sf localhost:3000/api/health && break; sleep 1; done
+          TOKEN=$(curl -sf -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
+            -d '{"email":"admin@vantage.com","password":"Admin123!"}' | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.token')
+          curl -sf -X POST localhost:3000/api/records -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d '{"amount":250.75,"type":"INCOME","category":"Salary","date":"2026-03-01T00:00:00.000Z"}' > /dev/null
+          curl -sf localhost:3000/api/dashboard/summary -H "Authorization: Bearer $TOKEN" | tee summary.json
+          node -e 'const s=JSON.parse(require("fs").readFileSync("summary.json")).data; if (s.totalIncome !== 250.75) process.exit(1)'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:3000/api/records?startDate=nope' -H "Authorization: Bearer $TOKEN")" = 400

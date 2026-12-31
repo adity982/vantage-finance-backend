@@ -1,7 +1,7 @@
 {
   "name": "vantage-finance-backend",
   "version": "1.0.0",
-  "description": "Vantage Finance — A robust, role-based Finance Data Processing API",
+  "description": "Vantage Finance \u2014 A robust, role-based Finance Data Processing API",
   "main": "dist/server.js",
   "scripts": {
     "dev": "nodemon --exec ts-node src/server.ts",
@@ -9,12 +9,20 @@
     "start": "node dist/server.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "ts-node prisma/seed.ts"
+    "prisma:seed": "ts-node prisma/seed.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
   },
-  "keywords": ["finance", "api", "rbac", "prisma", "express"],
+  "keywords": [
+    "finance",
+    "api",
+    "rbac",
+    "prisma",
+    "express"
+  ],
   "author": "Vantage Finance",
   "license": "MIT",
   "dependencies": {
@@ -31,9 +39,12 @@
     "@types/express": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.9",
     "@types/node": "^22.13.10",
+    "@types/supertest": "^6.0.3",
     "nodemon": "^3.1.9",
     "prisma": "^6.5.0",
+    "supertest": "^7.3.2",
     "ts-node": "^10.9.2",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "vitest": "^3.2.7"
   }
 }
